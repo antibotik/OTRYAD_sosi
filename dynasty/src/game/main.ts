@@ -10,6 +10,9 @@ import {
   deliverRound,
   fetchSession,
   REAL,
+  SHARED,
+  readSharedBalance,
+  writeSharedBalance,
   serverSpin,
   tellLowBalance,
   WalletError,
@@ -51,7 +54,7 @@ async function boot(): Promise<void> {
   // from numbers in this file. If the server cannot be reached the game
   // still boots, shows zero, and says why. An unfinished bonus from an
   // earlier visit comes back too, and plays out before anything else.
-  let balance = 1000;
+  let balance = SHARED ? readSharedBalance() : 1000;
   let sessionTrouble = '';
   let unfinished: PendingRound | null = null;
   if (REAL) {
@@ -206,10 +209,15 @@ async function boot(): Promise<void> {
           dealt.held ? (await deliverRound(dealt.roundId)) / 100 : paid,
         );
       } else {
-        hud.setBalance(hud.balance - bet);
+        const afterStake = hud.balance - bet;
+        hud.setBalance(afterStake);
+        if (SHARED) writeSharedBalance(afterStake);
         const round = playRound(rng);
-        const after = hud.balance + round.totalWin * bet;
-        await presentRound(round, bet, true, async () => after);
+        const after = afterStake + round.totalWin * bet;
+        await presentRound(round, bet, true, async () => {
+          if (SHARED) return writeSharedBalance(after);
+          return after;
+        });
       }
     } catch (err) {
       hud.message(err instanceof WalletError ? err.message : 'Something went wrong. Reload to re-sync.');
