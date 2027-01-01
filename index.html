@@ -114,6 +114,7 @@ body.shake{animation:screenShake .45s linear}
 .toast.show{opacity:1}
 .footer{text-align:center;font-size:11px;color:var(--muted);margin-top:24px}
 @media(max-width:920px){body{padding-top:156px}.marquee{top:112px}.brand{font-size:15px}}
+.chaos-status{margin:12px 0;padding:14px;border:1px dashed var(--gold);border-radius:10px;background:rgba(0,0,0,.45);color:var(--gold);font-weight:700;min-height:54px}.chaos-log{min-height:90px;max-height:210px;overflow:auto;line-height:1.7;font-size:12px;color:var(--txt)}.chaos-log div{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.1)}body.chaos-glitch{animation:chaosGlitch .18s steps(2) 8} @keyframes chaosGlitch{0%{filter:hue-rotate(0) invert(0)}50%{filter:hue-rotate(150deg) invert(.12)}100%{filter:hue-rotate(300deg) invert(0)}}
 </style>
 </head>
 <body data-theme="hot">
@@ -202,6 +203,24 @@ body.shake{animation:screenShake .45s linear}
 </div>
 </div>
 </section>
+<section class="mega-block" id="chaosExpansion">
+<div class="block-head"><h2>☠️ ЭРА ПОЛНОГО БЕЗУМИЯ</h2><span class="badge">10 СИСТЕМ · ЖИВОЙ ХАОС</span><span class="dance">🧨</span><span class="sub">Все решения влияют на общий кошелёк и прогресс</span></div>
+<div class="games-grid">
+<div class="game wide"><h3>📡 ПУЛЬТ УПРАВЛЕНИЯ ХАОСОМ</h3><div class="sub">Запускай события. Иногда они помогают, иногда выставляют счёт за сам факт существования.</div><div class="row" style="margin-top:10px">
+<button class="btn gold" onclick="chaosAction('ministry')">🏛️ МИНИСТЕРСТВО</button>
+<button class="btn" onclick="chaosAction('casino')">🎰 ЗАХВАТ КАЗИНО</button>
+<button class="btn" onclick="chaosAction('market')">🕶️ ЧЁРНЫЙ РЫНОК</button>
+<button class="btn" onclick="chaosAction('virus')">🦠 ВИРУСНЫЙ РЕЖИМ</button>
+<button class="btn" onclick="chaosAction('court')">⚖️ СУД</button>
+<button class="btn" onclick="chaosAction('boss')">🐉 МИРОВОЙ БОСС</button>
+<button class="btn" onclick="chaosAction('metro')">🚇 МЕТРО №0</button>
+<button class="btn" onclick="chaosAction('forge')">⚒️ КУЗНИЦА</button>
+<button class="btn" onclick="chaosAction('palace')">👑 ДВОРЕЦ</button>
+<button class="btn gold" onclick="chaosAction('phone')">☎️ НЕИЗВЕСТНЫЙ НОМЕР</button>
+</div><div class="chaos-status" id="chaosStatus">Система стабильна. Это подозрительно.</div><div class="row"><span class="stat">👑 УРОВЕНЬ ДВОРЦА: <b id="palaceLevel">0</b></span><span class="stat">🐉 ЗДОРОВЬЕ БОССА: <b id="bossHp">100</b></span><span class="stat">📦 ЧЁРНЫЕ ЖЕТОНЫ: <b id="darkTokens">0</b></span></div></div>
+<div class="game"><h3>📜 ЖУРНАЛ ПРОИСШЕСТВИЙ</h3><div id="chaosLog" class="chaos-log">Пока ничего. Даже подозрительно.</div></div>
+<div class="game"><h3>🎒 ПОДПОЛЬНЫЙ ИНВЕНТАРЬ</h3><div id="chaosInventory" class="chaos-log">Пусто. Как обещания министерства.</div></div>
+</div></section>
 <section class="mega-block" id="dynasty" style="margin-top:24px">
 <div class="block-head"><h2>👑 THE DYNASTY — КОРОЛЕВСКИЙ СЛОТ</h2><span class="badge">5×3 · 20 ЛИНИЙ</span><span class="dance">👑</span><span class="dance">💎</span><span class="sub">Отдельная игра ниже — со своей графикой, анимациями и звуком</span></div>
 <div style="position:relative;width:100%;height:min(1050px,125vh);min-height:720px;border:2px solid var(--line2);border-radius:12px;overflow:hidden;background:#09070d;box-shadow:0 0 22px var(--glow)">
@@ -505,10 +524,29 @@ function tierPower(cls){for(var i=0;i<TIERS.length;i++)if(TIERS[i].cls===cls)ret
 function gacha(n){var got=[],ultra=false;for(var i=0;i<n;i++){var t=rollOne(),name=t.list[Math.floor(Math.random()*t.list.length)],key=t.cls+'|'+name;S.bag[key]=(S.bag[key]||0)+1;got.push(t.label+': '+name+' ('+t.power+' БР)');if(t.cls==='ultra'){ultra=true;shake();sparkBurst(window.innerWidth/2,window.innerHeight/2,30);say('Ультралегенда! Егор Паласкун!');playWin();}}saveState();renderBag();document.getElementById('gachaReadout').textContent='🎲 '+got.join(' · ');if(ultra)return;if(n===1)playClick();else playCoin();}
 function renderBag(){var keys=Object.keys(S.bag),total=0,cnt=0,h='';keys.sort();for(var i=0;i<keys.length;i++){var k=keys[i],q=S.bag[k];if(!q)continue;var p=k.split('|'),cls=p[0],name=p.slice(1).join('|'),pw=tierPower(cls);total+=pw*q;cnt+=q;h+='<span class="gcard '+cls+'">'+esc(name)+' ×'+q+' <b>'+pw+' БР</b></span>';}document.getElementById('gachaBag').innerHTML=h||'<span class="sub">Сумка пуста — крути бесплатную гачу!</span>';document.getElementById('gachaPower').textContent=total;document.getElementById('gachaCount').textContent=cnt;}
 function clearBag(){S.bag={};saveState();renderBag();document.getElementById('gachaReadout').textContent='Сумка очищена';playClick();}
+
+S.chaos=S.chaos||{palace:0,bossHp:100,tokens:0,inventory:[],log:[],phoneDone:0};
+function chaosLog(msg){S.chaos.log.unshift(msg);S.chaos.log=S.chaos.log.slice(0,12);var el=document.getElementById('chaosLog');if(el)el.innerHTML=S.chaos.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join('');saveState();}
+function chaosRefresh(){var c=S.chaos;document.getElementById('palaceLevel').textContent=c.palace;document.getElementById('bossHp').textContent=c.bossHp;document.getElementById('darkTokens').textContent=c.tokens;document.getElementById('chaosInventory').innerHTML=c.inventory.length?c.inventory.map(function(x){return '<div>◆ '+esc(x)+'</div>';}).join(''):'Пусто. Как обещания министерства.';document.getElementById('chaosLog').innerHTML=c.log.length?c.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'Пока ничего. Даже подозрительно.';}
+function chaosSay(msg){document.getElementById('chaosStatus').textContent=msg;toast(msg);}
+function chaosAction(k){var c=S.chaos,roll=Math.random(),msg='';
+if(k==='ministry'){var tax=Math.min(S.coins,Math.max(1,Math.floor(S.coins*(.04+roll*.12))));addCoins(-tax);msg='Министерство удержало '+tax+' 🪙 за право находиться в интернете.';if(roll>.72){addCoins(35);msg+=' Но бухгалтер перепутал документы: возврат 35 🪙.';}}
+else if(k==='casino'){if(roll>.48){addCoins(25);msg='Казино национализировано. В казне найдено 25 🪙.';}else{var fine=Math.min(S.coins,20);addCoins(-fine);msg='Казино объявило тебя своим сотрудником. Удержано '+fine+' 🪙 за форму.';}if(typeof runBonusQueue==='function'&&roll>.86&&!slotBusy&&!bonusRunning){msg+=' Бонусный протокол активирован.';runBonusQueue(2,2,false);}}
+else if(k==='market'){if(c.tokens>0){c.tokens--;var reward=40+Math.floor(roll*90);addCoins(reward);c.inventory.push('Контрабандный купон обменян на '+reward+' 🪙');msg='Чёрный рынок выкупил жетон за '+reward+' 🪙.';}else if(S.coins>=30){addCoins(-30);c.tokens++;c.inventory.push('Чёрный жетон');msg='Куплен подозрительный жетон за 30 🪙. Продавец исчез в вентиляции.';}else msg='Торговец посмотрел на баланс и закрыл ставни.';}
+else if(k==='virus'){document.body.classList.remove('chaos-glitch');void document.body.offsetWidth;document.body.classList.add('chaos-glitch');setTimeout(function(){document.body.classList.remove('chaos-glitch');},1600);msg='ВИРУСНЫЙ РЕЖИМ: интерфейс временно потерял связь с реальностью. Данные не повреждены.';if(roll>.55){addCoins(15);msg+=' Антивирус нашёл 15 🪙.';}}
+else if(k==='court'){if(roll>.5){var reward2=20+Math.floor(roll*50);addCoins(reward2);msg='Суд признал тебя невиновным. Компенсация '+reward2+' 🪙.';}else{var fine2=Math.min(S.coins,15+Math.floor(roll*35));addCoins(-fine2);msg='Виновен в подозрительно активном нажатии кнопок. Штраф '+fine2+' 🪙.';}}
+else if(k==='boss'){if(c.bossHp<=0){c.bossHp=100;msg='Босс возродился. Он подал апелляцию.';}else{var dmg=12+Math.floor(roll*29);c.bossHp=Math.max(0,c.bossHp-dmg);msg='Ты нанёс Налоговому Дракону '+dmg+' урона.';if(c.bossHp===0){var loot=180+Math.floor(roll*220);addCoins(loot);c.tokens++;msg+=' БОСС ПОВЕРЖЕН! Добыча '+loot+' 🪙 и чёрный жетон.';}}}
+else if(k==='metro'){var stops=['Станция «Бухгалтерия» — найдено 45 🪙.','Станция «Ничего» — потеряно 10 🪙.','Станция №0 — найден чёрный жетон.','Станция «Паласкун-Сити» — бесплатный проезд и 25 🪙.'];var ix=Math.floor(roll*stops.length);if(ix===0)addCoins(45);else if(ix===1)addCoins(-Math.min(10,S.coins));else if(ix===2)c.tokens++;else addCoins(25);msg='🚇 '+stops[ix];}
+else if(k==='forge'){if(S.coins>=25){addCoins(-25);if(roll>.38){S.tools++;msg='Кузница выковала инструмент-спасатель. +1 🧰.';}else{c.inventory.push('Проклятый гвоздь');msg='Получен проклятый гвоздь. Он подозрительно тёплый.';}refreshStats();}else msg='Кузнец требует 25 🪙. Бесплатно он кует только разочарование.';}
+else if(k==='palace'){var cost=100+c.palace*100;if(S.coins>=cost){addCoins(-cost);c.palace++;var bonus=20*c.palace;addCoins(bonus);msg='Дворец улучшен до уровня '+c.palace+'. Казначей вернул '+bonus+' 🪙 из дивидендов.';}else msg='На улучшение дворца нужно '+cost+' 🪙. Пока это сарай с амбициями.';}
+else if(k==='phone'){c.phoneDone++;if(roll>.55){var gain=35+Math.floor(roll*75);addCoins(gain);msg='☎️ Незнакомец поручил доставить пакет. Внутри '+gain+' 🪙. Вопросов не задавать.';}else{c.tokens++;msg='☎️ Голос прошептал координаты метро №0. Получен чёрный жетон.';}}
+refreshStats();refreshUpgrade();chaosLog(msg);chaosSay(msg);chaosRefresh();saveState();}
+
 function init(){
 refreshThemeLabels();refreshStats();renderRosters();refreshUpgrade();
 document.getElementById('btnSound').textContent=S.sound?'🔊 ЗВУК: ВКЛ':'🔇 ЗВУК: ВЫКЛ';
 buildSlot();buildRouletteUI();drawWheel(0,-Math.PI/2,240);renderBag();
+chaosRefresh();
 }
 init();
 </script>
