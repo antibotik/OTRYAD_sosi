@@ -217,7 +217,7 @@ body.shake{animation:screenShake .45s linear}
 <button class="btn" onclick="chaosAction('forge')">⚒️ КУЗНИЦА</button>
 <button class="btn" onclick="chaosAction('palace')">👑 ДВОРЕЦ</button>
 <button class="btn gold" onclick="chaosAction('phone')">☎️ НЕИЗВЕСТНЫЙ НОМЕР</button>
-</div><div class="chaos-status" id="chaosStatus">Система стабильна. Это подозрительно.</div><div class="row"><span class="stat">👑 УРОВЕНЬ ДВОРЦА: <b id="palaceLevel">0</b></span><span class="stat">🐉 ЗДОРОВЬЕ БОССА: <b id="bossHp">100</b></span><span class="stat">📦 ЧЁРНЫЕ ЖЕТОНЫ: <b id="darkTokens">0</b></span></div></div>
+</div><div class="chaos-status" id="chaosStatus">Система стабильна. Это подозрительно.</div><div class="row" style="margin:8px 0"><button class="btn gold" onclick="useDarkToken()">🪙 ОБМЕНЯТЬ ЖЕТОН</button><button class="btn" onclick="useCurse()">🧿 АКТИВИРОВАТЬ ПРОКЛЯТИЕ</button><button class="btn" onclick="chaosAction('boss')">⚔️ УДАРИТЬ БОССА</button></div><div class="row"><span class="stat">👑 УРОВЕНЬ ДВОРЦА: <b id="palaceLevel">0</b></span><span class="stat">🐉 ЗДОРОВЬЕ БОССА: <b id="bossHp">100</b></span><span class="stat">📦 ЧЁРНЫЕ ЖЕТОНЫ: <b id="darkTokens">0</b></span><span class="stat">🌪️ СОБЫТИЕ: <b id="worldEvent">—</b></span></div></div>
 <div class="game"><h3>📜 ЖУРНАЛ ПРОИСШЕСТВИЙ</h3><div id="chaosLog" class="chaos-log">Пока ничего. Даже подозрительно.</div></div>
 <div class="game"><h3>🎒 ПОДПОЛЬНЫЙ ИНВЕНТАРЬ</h3><div id="chaosInventory" class="chaos-log">Пусто. Как обещания министерства.</div></div>
 </div></section>
@@ -378,10 +378,10 @@ clearInterval(slotTicker);
 var res=evalGrid(z,bet,mult);
 for(var i=0;i<res.cells.length;i++){var e=document.getElementById('sc_'+res.cells[i].c+'_'+res.cells[i].r);if(e)e.classList.add('win');}
 for(var c=0;c<6;c++)for(var r=0;r<3;r++)if(z[c][r].id==='scat'){var se=document.getElementById('sc_'+c+'_'+r);if(se)se.classList.add('scat');}
-if(res.total>0){addCoins(res.total);playWin();sparkBurst(window.innerWidth/2,window.innerHeight*.42,12);}else playLose();
+if(res.total>0){var eventPay=Math.floor(res.total*(currentWorldEvent()==='jackpot'?1.5:1));addCoins(eventPay);playWin();sparkBurst(window.innerWidth/2,window.innerHeight*.42,12);}else playLose();
 var rd=document.getElementById('slotReadout');
 var prefix=bonusMode?'⭐ БОНУС ×'+mult+' · ':'';
-rd.innerHTML=prefix+(res.total>0?'ВЫИГРЫШ +'+res.total+' 🪙':'Мимо 💀')+'<small>'+(res.lines.length?res.lines.join(' | '):'Совпадений по линиям нет')+'</small>';
+rd.innerHTML=prefix+(res.total>0?'ВЫИГРЫШ +'+eventPay+' 🪙':'Мимо 💀')+'<small>'+(res.lines.length?res.lines.join(' | '):'Совпадений по линиям нет')+'</small>';
 slotBusy=false;
 if(done)done(res);
 }
@@ -494,12 +494,12 @@ if(S.level>=15){toast('Уже +15!');playWin();return;}
 var cost=UP_COST[S.level];
 if(S.coins<cost){toast('Не хватает '+cost+' 🪙');playLose();return;}
 addCoins(-cost);
-var ok=Math.random()*100<UP_CH[S.level];
+var eventBoost=currentWorldEvent()==='forge'?12:0;var cursed=Date.now()<S.chaos.curseUntil;var ok=Math.random()*100<Math.min(99,UP_CH[S.level]+eventBoost+(cursed?8:0));
 if(ok){S.level++;saveState();refreshUpgrade();playWin();sparkBurst(window.innerWidth/2,window.innerHeight/2,16);toast('⚒️ УСПЕХ! СТС +'+S.level);say('Заточка успешна, плюс '+S.level);}
 else{
 var protectedTool=document.getElementById('useTool').checked&&S.tools>0;
 if(protectedTool){S.tools--;saveState();refreshStats();playBonk();toast('🧰 Инструмент спас уровень! СТС +'+S.level);say('Инструмент спас заточку');}
-else{var drop=S.level>=10?2:1;S.level=Math.max(0,S.level-drop);saveState();refreshUpgrade();playLose();playBonk();shake();toast('💥 ПРОВАЛ! СТС +'+S.level+(drop===2?' (КРИТИЧЕСКИЙ СЛОМ −2)':''));say('Заточка сломалась');}
+else{var drop=(S.level>=10||cursed)?2:1;S.level=Math.max(0,S.level-drop);saveState();refreshUpgrade();playLose();playBonk();shake();toast('💥 ПРОВАЛ! СТС +'+S.level+(drop===2?' (КРИТИЧЕСКИЙ СЛОМ −2)':''));say('Заточка сломалась');}
 }
 }
 function buyTool(){if(S.coins<1000){toast('Нужно 1000 🪙');playLose();return;}addCoins(-1000);S.tools++;saveState();refreshStats();playCoin();toast('🧰 Инструмент куплен');}
@@ -526,11 +526,17 @@ function renderBag(){var keys=Object.keys(S.bag),total=0,cnt=0,h='';keys.sort();
 function clearBag(){S.bag={};saveState();renderBag();document.getElementById('gachaReadout').textContent='Сумка очищена';playClick();}
 
 S.chaos=S.chaos||{palace:0,bossHp:100,tokens:0,inventory:[],log:[],phoneDone:0};
+S.chaos.inventory=Array.isArray(S.chaos.inventory)?S.chaos.inventory:[];S.chaos.log=Array.isArray(S.chaos.log)?S.chaos.log:[];S.chaos.event=S.chaos.event||'none';S.chaos.eventUntil=Number(S.chaos.eventUntil)||0;S.chaos.curseUntil=Number(S.chaos.curseUntil)||0;
+var WORLD_EVENTS=[{id:'jackpot',name:'ДЖЕКПОТНЫЙ ШТОРМ',desc:'Выплаты слота ×1.5 на 60 секунд.'},{id:'forge',name:'КУЗНЕЧНЫЙ БУМ',desc:'Шанс заточки +12 п.п. на 60 секунд.'},{id:'tax',name:'НАЛОГОВЫЙ ПЕРЕПОЛОХ',desc:'Министерство временно ослабло: штрафы меньше.'},{id:'metro',name:'НОЧНОЕ МЕТРО',desc:'Каждая поездка в метро приносит бонус.'}];
+function currentWorldEvent(){return Date.now()<S.chaos.eventUntil?S.chaos.event:'none';}
+function startWorldEvent(){var e=WORLD_EVENTS[Math.floor(Math.random()*WORLD_EVENTS.length)];S.chaos.event=e.id;S.chaos.eventUntil=Date.now()+60000;chaosLog('🌍 МИРОВОЕ СОБЫТИЕ: '+e.name+' — '+e.desc);chaosRefresh();saveState();toast('🌍 '+e.name+' · 60 СЕК');}
 function chaosLog(msg){S.chaos.log.unshift(msg);S.chaos.log=S.chaos.log.slice(0,12);var el=document.getElementById('chaosLog');if(el)el.innerHTML=S.chaos.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join('');saveState();}
-function chaosRefresh(){var c=S.chaos;document.getElementById('palaceLevel').textContent=c.palace;document.getElementById('bossHp').textContent=c.bossHp;document.getElementById('darkTokens').textContent=c.tokens;document.getElementById('chaosInventory').innerHTML=c.inventory.length?c.inventory.map(function(x){return '<div>◆ '+esc(x)+'</div>';}).join(''):'Пусто. Как обещания министерства.';document.getElementById('chaosLog').innerHTML=c.log.length?c.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'Пока ничего. Даже подозрительно.';}
+function chaosRefresh(){var c=S.chaos;document.getElementById('palaceLevel').textContent=c.palace;document.getElementById('bossHp').textContent=c.bossHp;document.getElementById('darkTokens').textContent=c.tokens;var ev=currentWorldEvent(),found=WORLD_EVENTS.find(function(x){return x.id===ev;});document.getElementById('worldEvent').textContent=found?found.name+' '+Math.ceil((c.eventUntil-Date.now())/1000)+'с':'НЕТ';document.getElementById('chaosInventory').innerHTML=c.inventory.length?c.inventory.map(function(x){return '<div>◆ '+esc(x)+'</div>';}).join(''):'Пусто. Как обещания министерства.';document.getElementById('chaosLog').innerHTML=c.log.length?c.log.map(function(x){return '<div>'+esc(x)+'</div>';}).join(''):'Пока ничего. Даже подозрительно.';}
 function chaosSay(msg){document.getElementById('chaosStatus').textContent=msg;toast(msg);}
+function useDarkToken(){var c=S.chaos;if(c.tokens<1){toast('Нужен хотя бы один чёрный жетон');return;}c.tokens--;var reward=120+Math.floor(Math.random()*181);addCoins(reward);c.inventory.push('Квитанция чёрного рынка: +'+reward+' 🪙');chaosLog('🪙 Жетон обменян на '+reward+' монет.');chaosRefresh();saveState();playCoin();}
+function useCurse(){var c=S.chaos,idx=c.inventory.indexOf('Проклятый гвоздь');if(idx<0){toast('В инвентаре нет проклятого гвоздя');return;}c.inventory.splice(idx,1);c.curseUntil=Date.now()+120000;chaosLog('🧿 Проклятие активировано: заточка усилена на 2 минуты, но провал будет болезненнее.');chaosRefresh();saveState();toast('🧿 ПРОКЛЯТИЕ АКТИВНО · 120 СЕК');}
 function chaosAction(k){var c=S.chaos,roll=Math.random(),msg='';
-if(k==='ministry'){var tax=Math.min(S.coins,Math.max(1,Math.floor(S.coins*(.04+roll*.12))));addCoins(-tax);msg='Министерство удержало '+tax+' 🪙 за право находиться в интернете.';if(roll>.72){addCoins(35);msg+=' Но бухгалтер перепутал документы: возврат 35 🪙.';}}
+if(k==='ministry'){var taxRate=currentWorldEvent()==='tax'?0.02:(.04+roll*.12);var tax=Math.min(S.coins,Math.max(1,Math.floor(S.coins*taxRate)));addCoins(-tax);msg='Министерство удержало '+tax+' 🪙 за право находиться в интернете.';if(roll>.72){addCoins(35);msg+=' Но бухгалтер перепутал документы: возврат 35 🪙.';}}
 else if(k==='casino'){if(roll>.48){addCoins(25);msg='Казино национализировано. В казне найдено 25 🪙.';}else{var fine=Math.min(S.coins,20);addCoins(-fine);msg='Казино объявило тебя своим сотрудником. Удержано '+fine+' 🪙 за форму.';}if(typeof runBonusQueue==='function'&&roll>.86&&!slotBusy&&!bonusRunning){msg+=' Бонусный протокол активирован.';runBonusQueue(2,2,false);}}
 else if(k==='market'){if(c.tokens>0){c.tokens--;var reward=40+Math.floor(roll*90);addCoins(reward);c.inventory.push('Контрабандный купон обменян на '+reward+' 🪙');msg='Чёрный рынок выкупил жетон за '+reward+' 🪙.';}else if(S.coins>=30){addCoins(-30);c.tokens++;c.inventory.push('Чёрный жетон');msg='Куплен подозрительный жетон за 30 🪙. Продавец исчез в вентиляции.';}else msg='Торговец посмотрел на баланс и закрыл ставни.';}
 else if(k==='virus'){document.body.classList.remove('chaos-glitch');void document.body.offsetWidth;document.body.classList.add('chaos-glitch');setTimeout(function(){document.body.classList.remove('chaos-glitch');},1600);msg='ВИРУСНЫЙ РЕЖИМ: интерфейс временно потерял связь с реальностью. Данные не повреждены.';if(roll>.55){addCoins(15);msg+=' Антивирус нашёл 15 🪙.';}}
@@ -547,6 +553,9 @@ refreshThemeLabels();refreshStats();renderRosters();refreshUpgrade();
 document.getElementById('btnSound').textContent=S.sound?'🔊 ЗВУК: ВКЛ':'🔇 ЗВУК: ВЫКЛ';
 buildSlot();buildRouletteUI();drawWheel(0,-Math.PI/2,240);renderBag();
 chaosRefresh();
+if(!S.chaos.eventUntil||Date.now()>=S.chaos.eventUntil)startWorldEvent();
+setInterval(function(){if(Date.now()>=S.chaos.eventUntil)startWorldEvent();else chaosRefresh();},5000);
+setInterval(function(){if(Math.random()<.22)startWorldEvent();},90000);
 }
 init();
 </script>
