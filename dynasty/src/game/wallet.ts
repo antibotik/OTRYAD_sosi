@@ -17,6 +17,28 @@ import type { RoundResult } from '../engine';
 /** True when this copy of the game is being served behind the casino login. */
 export const REAL: boolean = window.location.pathname.startsWith('/play/');
 
+/** GitHub Pages shares the roster site's local coin purse. */
+export const SHARED: boolean = !REAL && window.location.pathname.includes('/dynasty/');
+const SHARED_SAVE_KEY = 'megaRoster3000_v1';
+
+export function readSharedBalance(): number {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHARED_SAVE_KEY) ?? '{}') as { coins?: unknown };
+    return typeof saved.coins === 'number' && Number.isFinite(saved.coins) ? Math.max(0, saved.coins) : 0;
+  } catch { return 0; }
+}
+
+/** Update only coins, preserving every other roster save field. */
+export function writeSharedBalance(balance: number): number {
+  const coins = Math.max(0, Math.round(balance * 100) / 100);
+  try {
+    const saved = JSON.parse(localStorage.getItem(SHARED_SAVE_KEY) ?? '{}') as Record<string, unknown>;
+    saved.coins = coins;
+    localStorage.setItem(SHARED_SAVE_KEY, JSON.stringify(saved));
+  } catch { throw new WalletError('Could not save the shared coin balance in this browser.'); }
+  return coins;
+}
+
 /**
  * Spin pressed with too little balance. On the casino floor the game sits in
  * a frame on the casino's own page, and that page shows its card for this,
