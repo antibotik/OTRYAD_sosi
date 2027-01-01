@@ -82,6 +82,19 @@ async function boot(): Promise<void> {
     },
   });
   hud.setBalance(balance);
+  if (SHARED) {
+    window.addEventListener('storage', (event) => {
+      if (event.key !== 'megaRoster3000_v1' || !event.newValue) return;
+      try {
+        const saved = JSON.parse(event.newValue) as { coins?: unknown };
+        if (typeof saved.coins === 'number' && Number.isFinite(saved.coins)) {
+          hud.setBalance(Math.max(0, saved.coins));
+        }
+      } catch {
+        // Ignore malformed external edits; the next spin still reads the saved purse.
+      }
+    });
+  }
   if (sessionTrouble) hud.message(sessionTrouble);
 
   // land an opening grid so the frame never sits empty
